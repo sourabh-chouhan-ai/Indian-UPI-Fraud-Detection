@@ -1,16 +1,32 @@
 import streamlit as st
-import pickle
+import pandas as pd
 import numpy as np
+from sklearn.preprocessing import LabelEncoder
+from sklearn.ensemble import RandomForestClassifier
 
 st.set_page_config(page_title="UPI Fraud Detection", page_icon="🛡️", layout="centered")
 
-with open("upi_fraud_model.pkl", "rb") as f:
-    artifacts = pickle.load(f)
+@st.cache_resource
+def load_and_train_model():
+    df = pd.read_csv("upi_transactions.csv")
 
-model = artifacts["model"]
-le_app = artifacts["le_app"]
-le_merchant = artifacts["le_merchant"]
-le_city = artifacts["le_city"]
+    le_app = LabelEncoder()
+    le_merchant = LabelEncoder()
+    le_city = LabelEncoder()
+
+    df["payment_app"] = le_app.fit_transform(df["payment_app"])
+    df["merchant_category"] = le_merchant.fit_transform(df["merchant_category"])
+    df["city"] = le_city.fit_transform(df["city"])
+
+    X = df[["amount_inr", "transaction_hour", "payment_app", "merchant_category", "city", "is_new_device"]]
+    y = df["is_fraud"]
+
+    model = RandomForestClassifier(n_estimators=100, random_state=42)
+    model.fit(X, y)
+
+    return model, le_app, le_merchant, le_city
+
+model, le_app, le_merchant, le_city = load_and_train_model()
 
 st.title("🛡️ Indian UPI Transaction Fraud Detector")
 st.write("Enter transaction details below to check whether a UPI payment is genuine or high-risk.")
